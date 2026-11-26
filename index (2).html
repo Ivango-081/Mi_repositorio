@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GTA VI — Vice City Live HUD</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Arial, sans-serif;
+    }
+
+    body {
+      background: #090512;
+      color: #fff;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .screen {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: linear-gradient(135deg, #ff2a85 0%, #6a11cb 45%, #120926 100%);
+      overflow: hidden;
+    }
+
+    /* Fondo de foto o cámara */
+    #bg-image, #bg-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: contrast(1.12) saturate(1.28) brightness(0.92);
+      z-index: 1;
+    }
+
+    #bg-video {
+      display: none;
+    }
+
+    /* Viñeta y tinte atardecer de Vice City */
+    .vice-tint {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at center, transparent 55%, rgba(0, 0, 0, 0.72) 100%),
+        linear-gradient(to top, rgba(255, 42, 133, 0.22), rgba(0, 229, 255, 0.12));
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* HUD Superior Derecho */
+    .hud-top-right {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      z-index: 4;
+      text-align: right;
+    }
+
+    .gta-logo {
+      font-weight: 900;
+      font-size: 26px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #ff2a85, #ffbe0b, #00f5d4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 4px 20px rgba(255, 42, 133, 0.35);
+    }
+
+    .stars {
+      margin-top: 6px;
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+      cursor: pointer;
+    }
+
+    .star {
+      font-size: 24px;
+      color: rgba(255, 255, 255, 0.25);
+      transition: transform 0.2s, color 0.2s;
+      user-select: none;
+    }
+
+    .star.active {
+      color: #ffbe0b;
+      text-shadow: 0 0 12px rgba(255, 190, 11, 0.9);
+      animation: pulse 1s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.15); }
+    }
+
+    .stats {
+      margin-top: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    .money {
+      color: #70e000;
+    }
+
+    .weapon-box {
+      margin-top: 8px;
+      background: rgba(0, 0, 0, 0.55);
+      border-right: 4px solid #ff2a85;
+      padding: 6px 12px;
+      font-size: 13px;
+      backdrop-filter: blur(6px);
+    }
+
+    /* HUD Inferior Izquierdo: Minimapa */
+    .hud-bottom-left {
+      position: absolute;
+      bottom: 24px;
+      left: 28px;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .minimap {
+      width: 190px;
+      height: 135px;
+      border-radius: 12px;
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      background:
+        radial-gradient(circle at 65% 65%, rgba(0, 229, 255, 0.35), transparent 55%),
+        linear-gradient(160deg, #1b263b, #0d1b2a);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.65);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .road-h, .road-v {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .road-h {
+      width: 100%;
+      height: 8px;
+      top: 55%;
+    }
+
+    .road-v {
+      height: 100%;
+      width: 8px;
+      left: 45%;
+    }
+
+    .player-blip {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      background: #00f5d4;
+      border: 2px solid #000;
+      border-radius: 50%;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 10px #00f5d4;
+    }
+
+    .bars {
+      display: flex;
+      gap: 6px;
+      width: 190px;
+    }
+
+    .bar {
+      flex: 1;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      overflow: hidden;
+    }
+
+    .health-fill {
+      width: 100%;
+      height: 100%;
+      background: #38b000;
+    }
+
+    .armor-fill {
+      width: 75%;
+      height: 100%;
+      background: #00b4d8;
+    }
+
+    .location-tag {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      text-shadow: 1px 1px 4px #000;
+    }
+
+    /* Controles inferiores derechos */
+    .controls {
+      position: absolute;
+      bottom: 24px;
+      right: 28px;
+      z-index: 5;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-width: 360px;
+      justify-content: flex-end;
+    }
+
+    button, label.btn {
+      background: rgba(15, 10, 30, 0.78);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    button:hover, label.btn:hover {
+      background: #ff2a85;
+      border-color: #ff2a85;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <img id="bg-image" alt="Escena GTA VI" src="https://unsplash.com" />
+    <video id="bg-video" autoplay playsinline muted></video>
+    <div class="vice-tint"></div>
+
+    <div class="hud-top-right">
+      <div class="gta-logo">GRAND THEFT AUTO VI</div>
+      <div class="stars" id="stars" title="Haz clic para cambiar estrellas">
+        <span class="star active">★</span>
+        <span class="star active">★</span>
+        <span class="star active">★</span>
+        <span class="star">★</span>
+        <span class="star">★</span>
+      </div>
+      <div class="stats">
+        <span id="clock">21:45</span> · <span class="money" id="money">$248,500</span>
+      </div>
+      <div class="weapon-box" id="mission-box">
+        MISIÓN: Golpe en Ocean Beach
+      </div>
+    </div>
+
+    <div class="hud-bottom-left">
+      <div class="minimap">
+        <div class="road-h"></div>
+        <div class="road-v"></div>
+        <div class="player-blip"></div>
+      </div>
+      <div class="bars">
+        <div class="bar"><div class="health-fill"></div></div>
+        <div class="bar"><div class="armor-fill"></div></div>
+      </div>
+      <div class="location-tag" id="zone-name">Vice Beach · Leonida</div>
+    </div>
+
+    <div class="controls">
+      <label class="btn" for="photo-input">Subir Foto</label>
+      <input type="file" id="photo-input" accept="image/*" />
+      <button id="cam-btn">Usar Cámara</button>
+      <button id="mission-btn">Cambiar Misión</button>
+      <button id="money-btn">Sumar $50k</button>
+    </div>
+  </div>
+
+  <script>
+    const photoInput = document.getElementById('photo-input');
+    const bgImage = document.getElementById('bg-image');
+    const bgVideo = document.getElementById('bg-video');
+    const camBtn = document.getElementById('cam-btn');
+    const starsEl = document.getElementById('stars');
+    const stars = [...document.querySelectorAll('.star')];
+    const missionBox = document.getElementById('mission-box');
+    const zoneName = document.getElementById('zone-name');
+    const missionBtn = document.getElementById('mission-btn');
+    const moneyEl = document.getElementById('money');
+    const moneyBtn = document.getElementById('money-btn');
+    const clockEl = document.getElementById('clock');
+
+    let money = 248500;
+    let missionIndex = 0;
+
+    const missions = [
+      { title: 'MISIÓN: Golpe en Ocean Beach', zone: 'Vice Beach · Leonida' },
+      { title: 'MISIÓN: Carrera nocturna en Key Largo', zone: 'Leonida Keys' },
+      { title: 'MISIÓN: Escape de los pantanos', zone: 'Grassrivers · Leonida' }
+    ];
+
+    photoInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      bgVideo.style.display = 'none';
+      bgImage.style.display = 'block';
+      bgImage.src = URL.createObjectURL(file);
+    });
+
+    camBtn.addEventListener('click', async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        bgImage.style.display = 'none';
+        bgVideo.style.display = 'block';
+        bgVideo.srcObject = stream;
+      } catch {
+        alert('No se pudo acceder a la cámara. Usa "Subir Foto" en su lugar.');
+      }
+    });
+
+    starsEl.addEventListener('click', (e) => {
+      const idx = stars.indexOf(e.target);
+      if (idx === -1) return;
+      stars.forEach((star, i) => star.classList.toggle('active', i <= idx));
+    });
+
+    missionBtn.addEventListener('click', () => {
+      missionIndex = (missionIndex + 1) % missions.length;
+      missionBox.textContent = missions[missionIndex].title;
+      zoneName.textContent = missions[missionIndex].zone;
+    });
+
+    moneyBtn.addEventListener('click', () => {
+      money += 50000;
+      moneyEl.textContent = '$' + money.toLocaleString('en-US');
+    });
+
+    setInterval(() => {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      clockEl.textContent = `${hh}:${mm}`;
+    }, 1000);
+  </script>
+</body>
+</html>
